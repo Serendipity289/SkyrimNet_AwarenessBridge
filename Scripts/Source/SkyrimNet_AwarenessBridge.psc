@@ -1,5 +1,5 @@
 Scriptname SkyrimNet_AwarenessBridge extends Quest
-{Nearby OStim plus engine facts. Unprompted comment + body on confirmed edges.}
+{SkyrimNet 0.25+/0.30+ awareness bridge: nearby OStim + engine facts, unprompted observer reactions, and YAML-backed warmth actions.}
 
 float Property MaxDistance = 5000.0 Auto
 float Property PulseSeconds = 10.0 Auto
@@ -23,6 +23,7 @@ Form _nffIgnoreToken
 bool _arraysReady = false
 bool _otrackerLoaded = false
 bool _clamberLoaded = false
+bool _ostimLoaded = false
 int _endedThread = -1
 Actor[] _ostimBusy
 int _ostimBusyCount = 0
@@ -50,44 +51,43 @@ Function Boot()
     ResolveNffToken()
     _otrackerLoaded = (Game.GetModByName("OTracker.esp") != 255)
     _clamberLoaded = (Game.GetModByName("evgCLAMBER.esp") != 255)
+    _ostimLoaded = (Game.GetModByName("OStim.esp") != 255)
     _endedThread = -1
-    RegisterForModEvent("ostim_thread_start", "OnOStimStart")
-    RegisterForModEvent("ostim_thread_end", "OnOStimThreadEnd")
-    if _otrackerLoaded
-        RegisterForModEvent("otracker_thread_start", "OnOStimStart")
+    if _ostimLoaded
+        RegisterForModEvent("ostim_thread_start", "OnOStimStart")
+        RegisterForModEvent("ostim_thread_end", "OnOStimThreadEnd")
+        if _otrackerLoaded
+            RegisterForModEvent("otracker_thread_start", "OnOStimStart")
+        endif
     endif
     RegisterForSingleUpdate(2.0)
     SkyrimNetApi.RegisterDecorator("get_awareness_reaction", "SkyrimNet_AwarenessBridgeLib", "GetAwarenessReaction")
-    SkyrimNetApi.RegisterAction("Bundle_Up", "When cold, put on a hood, cloak, scarf, cape, poncho, gloves, or hood from your inventory.", \
-        "SkyrimNet_AwarenessBridgeLib", "BundleUp_IsEligible", \
-        "SkyrimNet_AwarenessBridgeLib", "BundleUp_Execute", \
-        "", "PAPYRUS", \
-        1, "")
-    SkyrimNetApi.RegisterAction("Unbundle", "When warm, take off the warmth item from BundleUp.", \
-        "SkyrimNet_AwarenessBridgeLib", "Unbundle_IsEligible", \
-        "SkyrimNet_AwarenessBridgeLib", "Unbundle_Execute", \
-        "", "PAPYRUS", \
-        1, "")
-    Debug.Trace("SkyrimNet_AwarenessBridge boot")
+    SkyrimNetApi.RegisterDecorator("ab_can_bundle_up", "SkyrimNet_AwarenessBridgeLib", "CanBundleUp")
+    SkyrimNetApi.RegisterDecorator("ab_can_unbundle", "SkyrimNet_AwarenessBridgeLib", "CanUnbundle")
+    Debug.Trace("SkyrimNet_AwarenessBridge boot (1.2.0)")
 EndFunction
 
 Function EnsureArrays()
-    if !_arraysReady
+    if !_arraysReady || _lastActors == none
         _lastActors = new Actor[16]
         _confirmedLoc = new String[16]
         _pendingLoc = new String[16]
         _pendingHits = new int[16]
         _idleLatch = new String[16]
-        _ostimBusy = new Actor[16]
-        _ostimBusyCount = 0
         _lastCount = 0
         _arraysReady = true
+    endif
+    if _ostimBusy == none
+        _ostimBusy = new Actor[16]
+        _ostimBusyCount = 0
     endif
     if _lastX == none
         _lastX = new float[16]
         _lastY = new float[16]
         _lastZ = new float[16]
         _hasPos = new int[16]
+    endif
+    if _bundleItem == none
         _bundleItem = new Form[16]
     endif
 EndFunction
@@ -143,6 +143,9 @@ Event OnUpdate()
 EndEvent
 
 Event OnOStimStart(string eventName, string strArg, float numArg, Form sender)
+    if !_ostimLoaded
+        return
+    endif
     int threadID = numArg as int
     if threadID == _endedThread
         _endedThread = -1
@@ -161,6 +164,9 @@ Event OnOStimStart(string eventName, string strArg, float numArg, Form sender)
 EndEvent
 
 Event OnOStimThreadEnd(string eventName, string json, float numArg, Form sender)
+    if !_ostimLoaded
+        return
+    endif
     int threadID = numArg as int
     Actor[] participants = OJSON.GetActors(json)
     if participants.Length < 2 && _otrackerLoaded
@@ -311,17 +317,17 @@ string Function MoodKind(string sceneId)
         nm = ""
     endif
     string blob = sceneId + nm
-    bool noKiss = TextHas(blob, "NoKiss") || TextHas(blob, "nokiss")
-    if OMetadata.HasSceneTag(sceneId, "kiss") || OMetadata.FindAction(sceneId, "kissing") >= 0 || (!noKiss && (TextHas(blob, "Kiss") || TextHas(blob, "kiss")))
+    bool noKiss = TextHas(blob, "nokiss")
+    if OMetadata.HasSceneTag(sceneId, "kiss") || OMetadata.FindAction(sceneId, "kissing") >= 0 || (!noKiss && TextHas(blob, "kiss"))
         return "kiss"
     endif
-    if OMetadata.HasSceneTag(sceneId, "dance") || OMetadata.FindAction(sceneId, "dancing") >= 0 || TextHas(blob, "Dance") || TextHas(blob, "dance")
+    if OMetadata.HasSceneTag(sceneId, "dance") || OMetadata.FindAction(sceneId, "dancing") >= 0 || TextHas(blob, "dance")
         return "dance"
     endif
-    if OMetadata.HasSceneTag(sceneId, "cuddle") || OMetadata.HasSceneTag(sceneId, "cuddling") || OMetadata.FindAction(sceneId, "cuddling") >= 0 || TextHas(blob, "Cuddle") || TextHas(blob, "cuddle")
+    if OMetadata.HasSceneTag(sceneId, "cuddle") || OMetadata.HasSceneTag(sceneId, "cuddling") || OMetadata.FindAction(sceneId, "cuddling") >= 0 || TextHas(blob, "cuddle")
         return "cuddle"
     endif
-    if OMetadata.HasSceneTag(sceneId, "hug") || OMetadata.HasSceneTag(sceneId, "embrace") || OMetadata.FindAction(sceneId, "hug") >= 0 || TextHas(blob, "Hug") || TextHas(blob, "hug") || TextHas(blob, "Embrace") || TextHas(blob, "embrace")
+    if OMetadata.HasSceneTag(sceneId, "hug") || OMetadata.HasSceneTag(sceneId, "embrace") || OMetadata.FindAction(sceneId, "hug") >= 0 || TextHas(blob, "hug") || TextHas(blob, "embrace")
         return "embrace"
     endif
     if OMetadata.HasSceneTag(sceneId, "aggressive") || OMetadata.HasSceneTag(sceneId, "rough")
@@ -583,19 +589,19 @@ string Function IdleKind(Actor npc)
     if anim == ""
         return ""
     endif
-    if AnimHas(anim, "ostim") || AnimHas(anim, "OStim")
+    if AnimHas(anim, "ostim")
         return ""
     endif
-    if AnimHas(anim, "hug") || AnimHas(anim, "Hug") || AnimHas(anim, "embrace") || AnimHas(anim, "Embrace")
+    if AnimHas(anim, "hug") || AnimHas(anim, "embrace")
         return "hugging"
     endif
-    if AnimHas(anim, "eat") || AnimHas(anim, "Eat") || AnimHas(anim, "soup") || AnimHas(anim, "Soup")
+    if AnimHas(anim, "eat") || AnimHas(anim, "soup")
         return "eating"
     endif
-    if AnimHas(anim, "dance") || AnimHas(anim, "Dance")
+    if AnimHas(anim, "dance")
         return "dancing"
     endif
-    if AnimHas(anim, "cheer") || AnimHas(anim, "Cheer") || AnimHas(anim, "applaud") || AnimHas(anim, "Applaud")
+    if AnimHas(anim, "cheer") || AnimHas(anim, "applaud")
         return "cheering"
     endif
     return ""
@@ -633,6 +639,7 @@ Actor Function FindHugPartner(Actor npc, Actor[] teammates)
 EndFunction
 
 int Function EnsureSlot(Actor npc)
+    EnsureArrays()
     int i = 0
     while i < _lastCount
         if _lastActors[i] == npc
@@ -654,6 +661,8 @@ int Function EnsureSlot(Actor npc)
         _lastY[slot] = 0.0
         _lastZ[slot] = 0.0
         _hasPos[slot] = 0
+    endif
+    if _bundleItem != none
         _bundleItem[slot] = none
     endif
     _lastCount += 1
@@ -707,7 +716,7 @@ Function ClearOStimBusy()
 EndFunction
 
 bool Function IsOStimBusy(Actor a)
-    if !a
+    if !a || _ostimBusy == none
         return false
     endif
     int i = 0
@@ -753,9 +762,6 @@ string Function StanceFor(string kind)
     if kind == "injured" || kind == "exhausted" || kind == "clutching their head"
         return "help"
     endif
-    if kind == "looting"
-        return "comment"
-    endif
     return "comment"
 EndFunction
 
@@ -776,6 +782,10 @@ bool Function ShouldKeepFollow(Actor npc)
     if npc.IsPlayerTeammate()
         return true
     endif
+    Faction currentFollower = Game.GetFormFromFile(0x05C84E, "Skyrim.esm") as Faction
+    if currentFollower && npc.IsInFaction(currentFollower)
+        return true
+    endif
     Faction companion = Game.GetFormFromFile(0x084D1B, "Skyrim.esm") as Faction
     if companion && npc.IsInFaction(companion)
         return true
@@ -791,45 +801,16 @@ bool Function IsFollowMutatingAction(string name)
     if name == ""
         return false
     endif
-    if name == "Wait" || name == "WaitHere" || name == "WAITHERE" || name == "Sit" || name == "SIT"
+    if name == "Wait" || name == "WaitHere" || name == "WaitForPlayerHere" || name == "Sit" || name == "SitOrLayDown" || name == "Follow"
         return true
     endif
-    if name == "Follow" || name == "FOLLOW" || name == "AccompanyTarget" || name == "ACCOMPANYTARGET"
+    if name == "AccompanyTarget" || name == "StopAccompanying" || name == "StopFollowing" || name == "ResumeFollowing" || name == "TagAlong"
         return true
     endif
-    if name == "StopAccompanying" || name == "STOPACCOMPANYING" || name == "PauseFollow" || name == "StopFollow" || name == "StartFollow"
+    if name == "Companionship" || name == "DismissFollower" || name == "FollowerLeaves" || name == "PauseFollow" || name == "StopFollow" || name == "StartFollow"
         return true
     endif
     return false
-EndFunction
-
-string Function ActionFor(string kind, Actor speaker)
-    if ShouldKeepFollow(speaker)
-        return ""
-    endif
-    if kind == "eating" || kind == "dancing" || kind == "cheering"
-        return FirstRegistered("Sit", "Wait", "")
-    endif
-    if kind == "climbing a steep slope" || kind == "scrambling down a steep slope"
-        return ""
-    endif
-    if kind == "swimming" || kind == "wading waist-deep in water"
-        return FirstRegistered("Wait", "Follow", "")
-    endif
-    return FirstRegistered("Wait", "Sit", "")
-EndFunction
-
-string Function FirstRegistered(string a, string b, string c)
-    if a != "" && SkyrimNetApi.IsActionRegistered(a)
-        return a
-    endif
-    if b != "" && SkyrimNetApi.IsActionRegistered(b)
-        return b
-    endif
-    if c != "" && SkyrimNetApi.IsActionRegistered(c)
-        return c
-    endif
-    return ""
 EndFunction
 
 Function ReactToFact(string factKey, string fact, string kind, Actor originator, Actor target)
@@ -849,18 +830,43 @@ Function ReactToFact(string factKey, string fact, string kind, Actor originator,
     _reactSpeaker = speaker
     _reactFact = fact
     _reactStance = StanceFor(kind)
-    _reactAction = ActionFor(kind, speaker)
-    if _reactAction != "" && !IsFollowMutatingAction(_reactAction)
-        SkyrimNetApi.ExecuteAction(_reactAction, speaker, "{}")
-    else
-        _reactAction = ""
-    endif
+    _reactAction = ""
     SkyrimNetApi.DirectNarration("", speaker, Game.GetPlayer())
+EndFunction
+
+string Function JsonEscape(string s)
+    if s == ""
+        return ""
+    endif
+    if StringUtil.Find(s, "\"") < 0 && StringUtil.Find(s, "\\") < 0
+        return s
+    endif
+    string out = ""
+    int n = StringUtil.GetLength(s)
+    int i = 0
+    while i < n
+        string c = StringUtil.GetNthChar(s, i)
+        if c == "\\"
+            out += "\\\\"
+        elseif c == "\""
+            out += "\\\""
+        else
+            out += c
+        endif
+        i += 1
+    endwhile
+    return out
 EndFunction
 
 string Function ReactionJson(Actor akActor)
     if !akActor
         return "{}"
+    endif
+    if _reactStance != "" && (Utility.GetCurrentRealTime() - _lastReactTime) > 25.0
+        _reactSpeaker = none
+        _reactStance = ""
+        _reactFact = ""
+        _reactAction = ""
     endif
     bool keep = ShouldKeepFollow(akActor)
     bool reacting = (akActor == _reactSpeaker && _reactStance != "")
@@ -869,10 +875,14 @@ string Function ReactionJson(Actor akActor)
     endif
     string json = "{"
     if reacting
-        json += "\"stance\":\"" + _reactStance + "\",\"fact\":\"" + _reactFact + "\",\"action\":\"" + _reactAction + "\""
+        json += "\"stance\":\"" + JsonEscape(_reactStance) + "\",\"fact\":\"" + JsonEscape(_reactFact) + "\",\"action\":\"" + JsonEscape(_reactAction) + "\""
         if keep
             json += ","
         endif
+        _reactSpeaker = none
+        _reactStance = ""
+        _reactFact = ""
+        _reactAction = ""
     endif
     if keep
         json += "\"keep_follow\":true"
@@ -881,53 +891,12 @@ string Function ReactionJson(Actor akActor)
     return json
 EndFunction
 
-string Function LowerChar(string c)
-    string upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    int idx = StringUtil.Find(upper, c)
-    if idx < 0
-        return c
-    endif
-    return StringUtil.GetNthChar("abcdefghijklmnopqrstuvwxyz", idx)
-EndFunction
-
-string Function LowerString(string s)
-    string out = ""
-    int n = StringUtil.GetLength(s)
-    int i = 0
-    while i < n
-        out += LowerChar(StringUtil.GetNthChar(s, i))
-        i += 1
-    endwhile
-    return out
-EndFunction
+; --- Clothing warmth actions (exposed via external YAML actions) ---
 
 bool Function WarmthText(string blob)
-    string t = LowerString(blob)
-    if StringUtil.Find(t, "fur") >= 0
-        return true
-    endif
-    if StringUtil.Find(t, "hood") >= 0
-        return true
-    endif
-    if StringUtil.Find(t, "cloak") >= 0
-        return true
-    endif
-    if StringUtil.Find(t, "scarf") >= 0
-        return true
-    endif
-    if StringUtil.Find(t, "cape") >= 0
-        return true
-    endif
-    if StringUtil.Find(t, "poncho") >= 0
-        return true
-    endif
-    if StringUtil.Find(t, "glove") >= 0
-        return true
-    endif
-    if StringUtil.Find(t, "mittens") >= 0
-        return true
-    endif
-    return false
+    return TextHas(blob, "fur") || TextHas(blob, "hood") || TextHas(blob, "cloak") \
+        || TextHas(blob, "scarf") || TextHas(blob, "cape") || TextHas(blob, "poncho") \
+        || TextHas(blob, "glove") || TextHas(blob, "mittens")
 EndFunction
 
 bool Function IsWarmthItem(Form item)
@@ -989,17 +958,14 @@ int Function BundleSlot(Actor npc)
 EndFunction
 
 bool Function BundleUpEligible(Actor npc)
-    if !npc || npc.IsDead()
+    if !npc || npc.IsDead() || npc.IsInCombat()
         return false
     endif
     Actor player = Game.GetPlayer()
     if player && npc == player
         return false
     endif
-    if IsOStimBusy(npc)
-        return false
-    endif
-    if !IsColdForBundle(npc)
+    if IsOStimBusy(npc) || !IsColdForBundle(npc)
         return false
     endif
     int slot = BundleSlot(npc)
@@ -1034,11 +1000,13 @@ Function BundleUpExecute(Actor npc)
     endif
     npc.EquipItem(item, false, true)
     _bundleItem[slot] = item
-    SendInfo(npc.GetDisplayName() + " puts on " + item.GetName() + ".", npc, None)
+    string msg = npc.GetDisplayName() + " puts on " + item.GetName() + "."
+    SendInfo(msg, npc, None)
+    SetLive("sn_bundle_" + npc.GetFormID(), msg, npc, None, LIVE_STATE_MS)
 EndFunction
 
 bool Function UnbundleEligible(Actor npc)
-    if !npc || npc.IsDead()
+    if !npc || npc.IsDead() || npc.IsInCombat()
         return false
     endif
     Actor player = Game.GetPlayer()
@@ -1074,7 +1042,9 @@ Function UnbundleExecute(Actor npc)
     Form worn = _bundleItem[slot]
     if worn && npc.IsEquipped(worn)
         npc.UnequipItem(worn, false, true)
-        SendInfo(npc.GetDisplayName() + " takes off " + worn.GetName() + ".", npc, None)
+        string msg = npc.GetDisplayName() + " takes off " + worn.GetName() + "."
+        SendInfo(msg, npc, None)
+        SetLive("sn_bundle_" + npc.GetFormID(), msg, npc, None, LIVE_END_MS)
     endif
     _bundleItem[slot] = none
 EndFunction

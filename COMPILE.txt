@@ -1,9 +1,22 @@
-SkyrimNet Awareness Bridge
-==========================
-ESP and PEX are already built. Bethesda Creation Kit is not required.
+SkyrimNet Awareness Bridge 1.2.0
+================================
+ESP and PEX are already built against the latest FatelessAI/SkyrimNet-GamePlugin API.
+Bethesda Creation Kit is not required.
 
-Vortex: install this folder (or a zip of it) as a mod and Deploy.
-Enable SkyrimNet_AwarenessBridge.esp after SkyrimNet.esp.
+Install (Vortex / MO2):
+- Install this folder (or a zip of it) as a mod with Replace, then Deploy.
+- Enable SkyrimNet_AwarenessBridge.esp after SkyrimNet.esp (and OStim.esp / OTracker.esp if used).
+- Verify "SkyrimNet Awareness Bridge (1.2.0)" shows under Installed Plugins in the SkyrimNet dashboard.
 
-Scripts: SkyrimNet_AwarenessBridge, Player alias, Lib (decorator).
-Events and unprompted reactions: see README.md.
+Scripts:
+- SkyrimNet_AwarenessBridge (quest controller)
+- SkyrimNet_AwarenessBridgePlayer (player alias save-load reboot)
+- SkyrimNet_AwarenessBridgeLib (custom decorators: get_awareness_reaction, ab_can_bundle_up, ab_can_unbundle)
+
+External plugin bundle (SKSE\Plugins\SkyrimNet\external\awarenessbridge.ranker):
+- manifest.json
+- actions\bundle_up.yaml
+- actions\unbundle.yaml
+- prompts\submodules\user_final_instructions\0751_awareness_reaction.prompt
+
+Events, YAML actions, and unprompted reactions: see README.md.

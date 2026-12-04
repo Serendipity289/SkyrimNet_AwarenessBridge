@@ -1,10 +1,20 @@
 {
   "id": "awarenessbridge.ranker",
   "type": "bundle",
-  "title": "Awareness Bridge Reactions",
-  "tagline": "Nearby companions comment on what they just saw.",
-  "description": "Prompt block that tells the speaking NPC they noticed an AwarenessBridge fact, with a stance (comment, help, complain, look_away). Pairs with DirectNarration from the Papyrus quest.",
-  "author": "awarenessbridge",
-  "version": "1.1.0",
-  "min_skyrimnet_version": "0.25.0"
+  "title": "SkyrimNet Awareness Bridge",
+  "tagline": "Nearby companions notice world facts, react in character, and dress for cold weather.",
+  "description": "Prompt submodule and weather-gear actions for SkyrimNet Awareness Bridge. Injects one-shot awareness reaction cues (comment, help, complain, look_away), reinforces companion follow behavior across SkyrimNet and SeverActions, and provides Bundle_Up / Unbundle actions.",
+  "author": "serendipity289",
+  "tags": ["prompts", "actions", "followers", "immersion"],
+  "nsfw": false,
+  "icon": "sparkles",
+  "version": "1.2.0",
+  "min_skyrimnet_version": "0.25.0",
+  "mods": [
+    {
+      "name": "SkyrimNet Awareness Bridge",
+      "file": "SkyrimNet_AwarenessBridge.esp",
+      "required": true
+    }
+  ]
 }

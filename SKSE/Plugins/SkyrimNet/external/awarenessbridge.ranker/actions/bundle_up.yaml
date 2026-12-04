@@ -1,0 +1,43 @@
+name: Bundle_Up
+description: "Put on a warm hood, cloak, scarf, cape, poncho, or gloves from your inventory right now because you are outdoors in cold or snowy weather. Only use when you are putting on warm gear in this line."
+questEditorId: SkyrimNet_AwarenessBridgeQuest
+scriptName: SkyrimNet_AwarenessBridge
+executionFunctionName: BundleUpExecute
+parameterMapping:
+  - type: speaker
+    name: npc
+    description: The speaking NPC putting on warm gear
+enabled: true
+defaultPriority: 5
+tags: []
+eventString: "{{ actor.name }} bundles up against the cold."
+isShortLived: false
+eligibilityRules:
+  - conditions:
+      - decoratorName: "is_plugin_loaded"
+        arguments: ["SkyrimNet_AwarenessBridge.esp"]
+        comparisonOperator: "=="
+        expectedValue: true
+    logicalOperator: "AND"
+    required: true
+  - conditions:
+      - decoratorName: "is_player"
+        arguments: ["currentActor"]
+        comparisonOperator: "=="
+        expectedValue: false
+    logicalOperator: "AND"
+    required: true
+  - conditions:
+      - decoratorName: "is_in_combat"
+        arguments: ["currentActor"]
+        comparisonOperator: "=="
+        expectedValue: false
+    logicalOperator: "AND"
+    required: true
+  - conditions:
+      - decoratorName: "ab_can_bundle_up"
+        arguments: ["currentActor"]
+        comparisonOperator: "=="
+        expectedValue: "1"
+    logicalOperator: "AND"
+    required: true

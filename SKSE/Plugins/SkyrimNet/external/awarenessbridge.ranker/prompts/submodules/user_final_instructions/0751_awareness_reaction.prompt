@@ -1,24 +1,28 @@
+{% if render_mode == "full" and is_plugin_loaded("SkyrimNet_AwarenessBridge.esp") and not is_player(npc.UUID) %}
 {% set rx = get_awareness_reaction(npc.UUID) %}
-{% if rx and rx.keep_follow %}
+{% set mountName = is_mounted(npc.UUID) %}
+{% set keep_follow = (rx and rx.keep_follow) or is_follower(npc.UUID) or (isString(mountName) and length(mountName) > 0) %}
+{% if keep_follow %}
 ## Stay with the player
-You are traveling with the player. Keep following. Stay mounted if you are on a horse.
-These actions are forbidden even if they appear under Available Actions: WaitHere, StopAccompanying, AccompanyTarget, Wait, Sit, Follow.
-Never emit `ACTION: WaitHere`, `ACTION: StopAccompanying`, `ACTION: AccompanyTarget`, `ACTION: Wait`, `ACTION: Sit`, or `ACTION: Follow`.
-Do not wait, sit, stop following, or start accompanying. Other actions are fine. Speak as normal.
+You are traveling with {{ player.name }}. Keep following. Stay mounted if you are on a horse.
+Do NOT emit actions that stop following, wait, sit, or change companion state unless {{ player.name }} explicitly asks you to: WaitHere, WaitForPlayerHere, StopAccompanying, StopFollowing, AccompanyTarget, ResumeFollowing, TagAlong, Companionship, DismissFollower, FollowerLeaves, SitOrLayDown, Wait, Sit, or Follow.
+Other actions are fine. Speak as normal.
 {% endif %}
 {% if rx and rx.stance and rx.stance != "" %}
+{% set stance = lower(rx.stance) %}
 ## What you just noticed
 {{ rx.fact }}
-This is happening right now. Speak one or two short sentences about it. Do not ignore it. Off-screen or not, the player needs to hear that you noticed.
+This is happening right now. Speak one or two short sentences about it. Do not ignore it. Off-screen or not, {{ player.name }} needs to hear that you noticed.
 
-Your stance: **{{ rx.stance }}**.
-{% if rx.stance == "help" %}
+Your stance: **{{ stance }}**.
+{% if stance == "help" %}
 Offer help, concern, or practical support, in character.
-{% else if rx.stance == "complain" %}
+{% elif stance == "complain" %}
 Object, grouse, or scold, in character. Keep it brief.
-{% else if rx.stance == "look_away" %}
+{% elif stance == "look_away" %}
 Give them privacy. A short aside is enough. Do not describe the scene in detail.
 {% else %}
 Remark on it naturally, in character.
+{% endif %}
 {% endif %}
 {% endif %}
